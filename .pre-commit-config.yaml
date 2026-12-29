@@ -1,0 +1,33 @@
+# 커밋할 때 자동으로 도는 검사. 도구 버전은 uv.lock 한곳에서만 관리한다.
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: 린트
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: 모양
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: 타입
+        entry: uv run mypy app tests
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: import-linter
+        name: 부르는 방향
+        entry: uv run lint-imports
+        language: system
+        types: [python]
+        pass_filenames: false
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        name: 커밋 메시지
+        stages: [commit-msg]

@@ -1,0 +1,129 @@
+from base64 import b64decode
+from datetime import UTC, datetime
+from io import BytesIO
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from PIL import Image
+
+from app.adoptions.artist import ArtistUnavailableError
+from app.adoptions.dependencies import get_artist, get_clock
+from app.adoptions.domain import CatPortrait
+from app.adoptions.photo import MAX_PHOTO_BYTES
+
+
+class BrokenArtist:
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    async def draw(self, photo_jpeg: bytes) -> CatPortrait:
+        raise self._error
+
+
+class FixedClock:
+    def __init__(self, moment: datetime) -> None:
+        self.moment = moment
+
+    def now(self) -> datetime:
+        return self.moment
+
+
+def adopt(client: TestClient, photo: bytes, device_id: str | None = None) -> Response:
+    return client.post(
+        "/v1/adoptions",
+        files={"photo": ("cat.jpg", photo)},
+        headers={"X-Device-Id": device_id or str(uuid4())},
+    )
+
+
+def test_사진을_보내면_얼굴_그림과_생김새를_받는다(
+    client: TestClient, cat_photo: bytes
+) -> None:
+    response = adopt(client, cat_photo)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["remainingToday"] == 2
+    assert body["look"].keys() == {
+        "pattern", "baseColor", "markColor", "patchColor", "chestColor",
+        "ears", "headWidth", "accessory", "accessoryColor", "charmColor",
+    }  # fmt: skip
+    assert body["look"]["accessory"] == "none"
+    face = Image.open(BytesIO(b64decode(body["faceImage"])))
+    assert face.format == "PNG"
+    assert face.width == face.height
+
+
+def test_기기마다_하루_세_마리까지만_입양한다(
+    client: TestClient, cat_photo: bytes
+) -> None:
+    device_id = str(uuid4())
+    statuses = [adopt(client, cat_photo, device_id).status_code for _ in range(4)]
+
+    assert statuses == [201, 201, 201, 429]
+    assert adopt(client, cat_photo).status_code == 201, "다른 기기는 영향이 없다"
+
+
+def test_한국_시간_자정이_지나면_다시_입양할_수_있다(
+    app: FastAPI, client: TestClient, cat_photo: bytes
+) -> None:
+    clock = FixedClock(datetime(2027, 1, 1, 14, 59, tzinfo=UTC))  # 한국 23:59
+    app.dependency_overrides[get_clock] = lambda: clock
+    device_id = str(uuid4())
+    for _ in range(3):
+        adopt(client, cat_photo, device_id)
+    assert adopt(client, cat_photo, device_id).status_code == 429
+
+    clock.moment = datetime(2027, 1, 1, 15, 0, tzinfo=UTC)  # 한국 다음 날 00:00
+    assert adopt(client, cat_photo, device_id).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code"),
+    [
+        (ArtistUnavailableError(), 503, "ARTIST_UNAVAILABLE"),
+        (RuntimeError("secret detail"), 500, "INTERNAL_ERROR"),
+    ],
+)
+def test_그리기에_실패하면_횟수를_돌려준다(
+    app: FastAPI,
+    client: TestClient,
+    cat_photo: bytes,
+    error: Exception,
+    status: int,
+    code: str,
+) -> None:
+    device_id = str(uuid4())
+    app.dependency_overrides[get_artist] = lambda: BrokenArtist(error)
+    failed = adopt(client, cat_photo, device_id)
+    assert failed.status_code == status
+    assert failed.json()["code"] == code
+    assert "secret" not in failed.text
+
+    del app.dependency_overrides[get_artist]
+    assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 2
+
+
+def test_사진이_아닌_파일은_거절한다(client: TestClient) -> None:
+    response = adopt(client, b"not a photo")
+
+    assert response.status_code == 415
+    assert response.json()["code"] == "UNSUPPORTED_PHOTO"
+
+
+def test_너무_큰_사진은_거절한다(client: TestClient) -> None:
+    response = adopt(client, b"0" * (MAX_PHOTO_BYTES + 1))
+
+    assert response.status_code == 413
+    assert response.json()["code"] == "PHOTO_TOO_LARGE"
+
+
+def test_기기_번호가_없거나_틀리면_거절한다(
+    client: TestClient, cat_photo: bytes
+) -> None:
+    assert adopt(client, cat_photo, "not-a-uuid").json()["code"] == "INVALID_REQUEST"
+    missing = client.post("/v1/adoptions", files={"photo": ("cat.jpg", cat_photo)})
+    assert missing.status_code == 400

@@ -1,0 +1,81 @@
+[project]
+name = "squarecat-server"
+version = "0.1.0"
+description = "길고양이 사진을 네모냥이로 바꿔 주는 서버"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]",
+    "pillow",
+    "pydantic-settings",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter",
+    "mypy",
+    "pre-commit",
+    "pytest",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # import 순서
+    "N",            # PEP 8 이름
+    "UP",           # 새 문법 쓰기
+    "B",            # 흔한 버그
+    "SIM",          # 단순하게 쓰기
+    "ASYNC",        # async 안에서 막히는 호출
+    "S",            # 보안
+    "C90",          # 복잡도
+    "PL",           # 함수 인자, 분기 수
+    "T20",          # print 금지
+    "RUF",
+]
+ignore = ["RUF001", "RUF002", "RUF003"]  # 한글 문장의 기호를 오타로 본다
+
+[tool.ruff.lint.per-file-ignores]
+# assert, 숫자 비교, 한글 테스트 이름, fixture가 많은 테스트
+"tests/**" = ["S101", "PLR2004", "PLC2401", "N802", "PLR0913", "PLR0917"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Header"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "adoptions는 라우터에서 도메인 쪽으로만 부른다"
+type = "layers"
+layers = ["router", "dependencies", "service", "artist | photo | quota", "domain"]
+containers = ["app.adoptions"]
+
+[[tool.importlinter.contracts]]
+name = "업무 규칙은 HTTP를 모른다"
+type = "forbidden"
+source_modules = [
+    "app.adoptions.service",
+    "app.adoptions.artist",
+    "app.adoptions.photo",
+    "app.adoptions.quota",
+    "app.adoptions.domain",
+]
+forbidden_modules = ["fastapi", "starlette"]
+allow_indirect_imports = true
