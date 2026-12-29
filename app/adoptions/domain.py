@@ -66,6 +66,13 @@ class Adoption:
     remaining_today: int
 
 
+@dataclass(frozen=True, slots=True)
+class QuotaLimits:
+    per_device: int
+    # 기기 번호를 바꿔 가며 부르는 사람이 있어도 하루 비용이 이 수를 넘지 않는다.
+    total: int
+
+
 def adoption_day(moment: datetime) -> date:
     """하루 제한은 한국 시간 자정에 초기화한다."""
     return moment.astimezone(KOREA_TIME).date()

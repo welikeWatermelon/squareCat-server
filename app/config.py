@@ -1,5 +1,6 @@
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     # 빠뜨리고 배포해도 문서 화면이 열리지 않게 안전한 쪽을 기본값으로 둔다.
     environment: Environment = Environment.PRODUCTION
     daily_adoption_limit: PositiveInt = 3
+    total_daily_adoption_limit: PositiveInt = 300
+    database_path: Path = Path("data/squarecat.db")
 
 
 @lru_cache

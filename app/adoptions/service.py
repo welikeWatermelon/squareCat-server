@@ -13,13 +13,10 @@ logger = logging.getLogger(__name__)
 
 
 class AdoptionService:
-    def __init__(
-        self, artist: CatArtist, quota: AdoptionQuota, clock: Clock, daily_limit: int
-    ) -> None:
+    def __init__(self, artist: CatArtist, quota: AdoptionQuota, clock: Clock) -> None:
         self._artist = artist
         self._quota = quota
         self._clock = clock
-        self._daily_limit = daily_limit
 
     async def adopt(self, device_id: UUID, photo: bytes) -> Adoption:
         # 이미지 처리는 CPU를 쓰므로 다른 요청이 멈추지 않게 스레드에서 돌린다.
@@ -27,9 +24,7 @@ class AdoptionService:
 
         day = adoption_day(self._clock.now())
         # 그리기 전에 먼저 센다. 동시에 여러 번 눌러도 제한을 넘지 못한다.
-        remaining = await self._quota.try_use(device_id, day, self._daily_limit)
-        if remaining is None:
-            raise ApiError(ErrorCode.DAILY_LIMIT_REACHED)
+        remaining = await self._quota.use(device_id, day)
 
         try:
             portrait = await self._draw(clean_photo)

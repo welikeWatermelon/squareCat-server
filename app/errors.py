@@ -17,6 +17,10 @@ class ErrorCode(Enum):
         HTTPStatus.TOO_MANY_REQUESTS,
         "오늘 입양할 수 있는 수를 모두 썼습니다.",
     )
+    SERVICE_LIMIT_REACHED = (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "오늘은 모두가 입양할 수 있는 수를 다 썼습니다. 내일 다시 만나요.",
+    )
     INTERNAL_ERROR = (HTTPStatus.INTERNAL_SERVER_ERROR, "서버에 문제가 생겼습니다.")
     ARTIST_UNAVAILABLE = (
         HTTPStatus.SERVICE_UNAVAILABLE,
