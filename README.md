@@ -46,7 +46,7 @@ uv run fastapi dev app/main.py
 
 ## API
 
-`GET /v1/adoptions/quota` — 오늘 더 입양할 수 있는 수. `X-Device-Id` 헤더를 보내면 `{"remainingToday": 3}`을 준다.
+`GET /v1/adoptions/quota` — 오늘 더 입양할 수 있는 수. `X-Device-Id` 헤더를 보내면 `{"remainingToday": 2, "dailyLimit": 3}`을 준다.
 
 
 `POST /v1/adoptions` — 고양이 사진 1장을 네모냥이로 바꾼다.
@@ -78,6 +78,7 @@ uv run fastapi dev app/main.py
 오류는 항상 `{"code": "DAILY_LIMIT_REACHED", "detail": "..."}` 모양이다. 전체 코드는 [`app/errors.py`](app/errors.py)에 있다.
 
 - 기기마다 하루 3마리까지, 서버 전체로는 하루 300마리까지(`.env`에서 바꾼다). 한국 시간 자정에 초기화하고, 그리기에 실패하거나 고양이가 없으면 횟수를 돌려준다.
+- 얼굴을 그리는 데 28초가 넘으면 `ARTIST_UNAVAILABLE`로 끝내고 횟수를 돌려준다. 앱은 30초를 기다리므로, 서버가 먼저 끝나야 횟수만 줄어드는 일이 없다.
 - 사진은 저장하지 않는다. 촬영 위치(EXIF)를 지우고 줄인 뒤에만 그림 서비스로 넘긴다.
 
 ## 구조

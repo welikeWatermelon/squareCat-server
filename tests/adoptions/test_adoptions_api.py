@@ -86,8 +86,8 @@ def test_남은_횟수를_미리_볼_수_있다(client: TestClient, cat_photo: b
     after = client.get("/v1/adoptions/quota", headers=headers)
 
     assert (before.json(), after.json()) == (
-        {"remainingToday": 3},
-        {"remainingToday": 2},
+        {"remainingToday": 3, "dailyLimit": 3},
+        {"remainingToday": 2, "dailyLimit": 3},
     )
 
 

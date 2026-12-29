@@ -78,6 +78,12 @@ class QuotaLimits:
     total: int
 
 
+@dataclass(frozen=True, slots=True)
+class QuotaStatus:
+    remaining_today: int
+    daily_limit: int
+
+
 def adoption_day(moment: datetime) -> date:
     """하루 제한은 한국 시간 자정에 초기화한다."""
     return moment.astimezone(KOREA_TIME).date()

@@ -3,7 +3,7 @@ import logging
 from uuid import UUID
 
 from app.adoptions.artist import ArtistUnavailableError, CatArtist, NotACatError
-from app.adoptions.domain import Adoption, CatPortrait, adoption_day
+from app.adoptions.domain import Adoption, CatPortrait, QuotaStatus, adoption_day
 from app.adoptions.photo import prepare_photo
 from app.adoptions.quota import AdoptionQuota
 from app.clock import Clock
@@ -41,8 +41,8 @@ class AdoptionService:
             raise
         return Adoption(portrait=portrait, remaining_today=remaining)
 
-    async def remaining_today(self, device_id: UUID) -> int:
-        return await self._quota.remaining(device_id, adoption_day(self._clock.now()))
+    async def quota_status(self, device_id: UUID) -> QuotaStatus:
+        return await self._quota.status(device_id, adoption_day(self._clock.now()))
 
     async def _draw(self, photo: bytes) -> CatPortrait:
         try:

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
-from app.adoptions.domain import QuotaLimits
+from app.adoptions.domain import QuotaLimits, QuotaStatus
 from app.errors import ApiError, ErrorCode
 
 _CREATE_TABLE = """
@@ -35,7 +35,7 @@ class AdoptionQuota(Protocol):
         """그리기에 실패했을 때 쓴 횟수를 돌려준다."""
         ...
 
-    async def remaining(self, device_id: UUID, day: date) -> int: ...
+    async def status(self, device_id: UUID, day: date) -> QuotaStatus: ...
 
 
 class SqliteAdoptionQuota:
@@ -54,8 +54,9 @@ class SqliteAdoptionQuota:
     async def give_back(self, device_id: UUID, day: date) -> None:
         await asyncio.to_thread(self._give_back, device_id, day)
 
-    async def remaining(self, device_id: UUID, day: date) -> int:
-        return await asyncio.to_thread(self._remaining, device_id, day)
+    async def status(self, device_id: UUID, day: date) -> QuotaStatus:
+        remaining = await asyncio.to_thread(self._remaining, device_id, day)
+        return QuotaStatus(remaining, self._limits.per_device)
 
     def _use(self, device_id: UUID, day: date) -> int:
         with self._transaction() as db:

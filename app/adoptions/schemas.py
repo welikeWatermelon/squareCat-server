@@ -30,6 +30,8 @@ class CatLookResponse(_CamelModel):
 
 class QuotaResponse(_CamelModel):
     remaining_today: int
+    daily_limit: int
+    """기기마다 하루에 입양할 수 있는 수. 앱은 이 값으로 안내 문구를 만든다."""
 
 
 class AdoptionResponse(_CamelModel):

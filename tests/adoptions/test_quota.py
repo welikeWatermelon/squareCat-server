@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.adoptions.domain import QuotaLimits
+from app.adoptions.domain import QuotaLimits, QuotaStatus
 from app.adoptions.quota import SqliteAdoptionQuota
 from app.errors import ApiError, ErrorCode
 
@@ -29,7 +29,7 @@ def test_서버를_다시_켜도_쓴_횟수가_남는다(make_quota: QuotaFactor
     device = uuid4()
     asyncio.run(make_quota(3, 100).use(device, TODAY))
 
-    assert asyncio.run(make_quota(3, 100).remaining(device, TODAY)) == 2
+    assert asyncio.run(make_quota(3, 100).status(device, TODAY)) == QuotaStatus(2, 3)
 
 
 def test_동시에_여러_번_눌러도_한도를_넘지_않는다(make_quota: QuotaFactory) -> None:

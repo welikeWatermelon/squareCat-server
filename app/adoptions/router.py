@@ -31,5 +31,5 @@ async def create_adoption(
 
 @router.get("/quota", responses={400: {"model": ErrorResponse}})
 async def read_quota(device_id: DeviceId, service: AdoptionServiceDep) -> QuotaResponse:
-    """오늘 더 입양할 수 있는 수."""
-    return QuotaResponse(remaining_today=await service.remaining_today(device_id))
+    """오늘 더 입양할 수 있는 수와 하루 한도."""
+    return QuotaResponse.model_validate(await service.quota_status(device_id))
