@@ -2,7 +2,7 @@ import asyncio
 import logging
 from uuid import UUID
 
-from app.adoptions.artist import ArtistUnavailableError, CatArtist
+from app.adoptions.artist import ArtistUnavailableError, CatArtist, NotACatError
 from app.adoptions.domain import Adoption, CatPortrait, adoption_day
 from app.adoptions.photo import prepare_photo
 from app.adoptions.quota import AdoptionQuota
@@ -40,6 +40,8 @@ class AdoptionService:
     async def _draw(self, photo: bytes) -> CatPortrait:
         try:
             return await self._artist.draw(photo)
+        except NotACatError as error:
+            raise ApiError(ErrorCode.NOT_A_CAT) from error
         except ArtistUnavailableError as error:
             logger.warning("그리기 실패", exc_info=error)
             raise ApiError(ErrorCode.ARTIST_UNAVAILABLE) from error

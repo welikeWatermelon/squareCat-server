@@ -13,7 +13,7 @@ router = APIRouter(prefix="/adoptions", tags=["adoptions"])
 DeviceId = Annotated[UUID, Header(alias="X-Device-Id")]
 
 _ERRORS: dict[int | str, dict[str, object]] = {
-    code: {"model": ErrorResponse} for code in (400, 413, 415, 429, 503)
+    code: {"model": ErrorResponse} for code in (400, 413, 415, 422, 429, 503)
 }
 
 

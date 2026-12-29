@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
 
-from app.adoptions.artist import ArtistUnavailableError
+from app.adoptions.artist import ArtistUnavailableError, NotACatError
 from app.adoptions.dependencies import get_artist, get_clock
 from app.adoptions.domain import CatPortrait
 from app.adoptions.photo import MAX_PHOTO_BYTES
@@ -96,6 +96,7 @@ def test_한국_시간_자정이_지나면_다시_입양할_수_있다(
 @pytest.mark.parametrize(
     ("error", "status", "code"),
     [
+        (NotACatError(), 422, "NOT_A_CAT"),
         (ArtistUnavailableError(), 503, "ARTIST_UNAVAILABLE"),
         (RuntimeError("secret detail"), 500, "INTERNAL_ERROR"),
     ],
