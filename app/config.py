@@ -2,7 +2,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import PositiveInt
+from pydantic import PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     environment: Environment = Environment.PRODUCTION
     daily_adoption_limit: PositiveInt = 3
     total_daily_adoption_limit: PositiveInt = 300
+    # 비워 두면 내 컴퓨터(local)에서는 가짜 그림을 쓰고, 배포한 서버는 입양을 막는다.
+    gemini_api_key: SecretStr | None = None
+    gemini_vision_model: str = "gemini-3.8-flash"
+    gemini_image_model: str = "gemini-nano-banana-3"
     database_path: Path = Path("data/squarecat.db")
 
 

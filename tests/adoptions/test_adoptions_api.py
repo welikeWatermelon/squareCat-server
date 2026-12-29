@@ -9,7 +9,11 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
 
-from app.adoptions.artist import ArtistUnavailableError, NotACatError
+from app.adoptions.artist import (
+    ArtistUnavailableError,
+    FakeCatArtist,
+    NotACatError,
+)
 from app.adoptions.dependencies import get_artist, get_clock
 from app.adoptions.domain import CatPortrait
 from app.adoptions.photo import MAX_PHOTO_BYTES
@@ -116,7 +120,7 @@ def test_그리기에_실패하면_횟수를_돌려준다(
     assert failed.json()["code"] == code
     assert "secret" not in failed.text
 
-    del app.dependency_overrides[get_artist]
+    app.dependency_overrides[get_artist] = FakeCatArtist
     assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 2
 
 

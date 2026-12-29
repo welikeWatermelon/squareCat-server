@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.adoptions.dependencies import get_quota
+from app.adoptions.artist import FakeCatArtist
+from app.adoptions.dependencies import get_artist, get_quota
 from app.adoptions.domain import QuotaLimits
 from app.adoptions.quota import SqliteAdoptionQuota
 from app.main import create_app
@@ -18,6 +19,7 @@ def app(tmp_path: Path) -> FastAPI:
     app = create_app()
     quota = SqliteAdoptionQuota(tmp_path / "test.db", QuotaLimits(3, 100))
     app.dependency_overrides[get_quota] = lambda: quota
+    app.dependency_overrides[get_artist] = FakeCatArtist
     return app
 
 

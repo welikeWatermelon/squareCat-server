@@ -3,6 +3,11 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
+from typing import Annotated
+
+from pydantic import StringConstraints
+
+HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 # 한국은 서머타임이 없어서 고정된 시차로 충분하다.
 KOREA_TIME = timezone(timedelta(hours=9))
@@ -40,18 +45,18 @@ class Accessory(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class CatLook:
-    """사진에서 읽은 생김새. 색은 #RRGGBB."""
+    """사진에서 읽은 생김새."""
 
     pattern: Pattern
-    base_color: str
-    mark_color: str
-    patch_color: str
-    chest_color: str
+    base_color: HexColor
+    mark_color: HexColor
+    patch_color: HexColor
+    chest_color: HexColor
     ears: Ears = Ears.POINTY
     head_width: HeadWidth = HeadWidth.NORMAL
     accessory: Accessory = Accessory.NONE
-    accessory_color: str | None = None
-    charm_color: str | None = None
+    accessory_color: HexColor | None = None
+    charm_color: HexColor | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,12 +1,10 @@
 from base64 import b64encode
-from typing import Annotated, Self
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from app.adoptions.domain import Accessory, Adoption, Ears, HeadWidth, Pattern
-
-HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+from app.adoptions.domain import Accessory, Adoption, Ears, HeadWidth, HexColor, Pattern
 
 
 class _CamelModel(BaseModel):
