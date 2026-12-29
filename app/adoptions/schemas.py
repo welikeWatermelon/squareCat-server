@@ -30,6 +30,10 @@ class CatLookResponse(_CamelModel):
     charm_color: HexColor | None
 
 
+class QuotaResponse(_CamelModel):
+    remaining_today: int
+
+
 class AdoptionResponse(_CamelModel):
     look: CatLookResponse
     face_image: str

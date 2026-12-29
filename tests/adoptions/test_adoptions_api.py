@@ -67,6 +67,18 @@ def test_기기마다_하루_세_마리까지만_입양한다(
     assert adopt(client, cat_photo).status_code == 201, "다른 기기는 영향이 없다"
 
 
+def test_남은_횟수를_미리_볼_수_있다(client: TestClient, cat_photo: bytes) -> None:
+    headers = {"X-Device-Id": str(uuid4())}
+    before = client.get("/v1/adoptions/quota", headers=headers)
+    adopt(client, cat_photo, headers["X-Device-Id"])
+    after = client.get("/v1/adoptions/quota", headers=headers)
+
+    assert (before.json(), after.json()) == (
+        {"remainingToday": 3},
+        {"remainingToday": 2},
+    )
+
+
 def test_한국_시간_자정이_지나면_다시_입양할_수_있다(
     app: FastAPI, client: TestClient, cat_photo: bytes
 ) -> None:

@@ -34,6 +34,9 @@ class AdoptionService:
             raise
         return Adoption(portrait=portrait, remaining_today=remaining)
 
+    async def remaining_today(self, device_id: UUID) -> int:
+        return await self._quota.remaining(device_id, adoption_day(self._clock.now()))
+
     async def _draw(self, photo: bytes) -> CatPortrait:
         try:
             return await self._artist.draw(photo)
