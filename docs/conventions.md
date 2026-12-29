@@ -15,16 +15,17 @@
 | `schemas.py` | 응답 모양 (pydantic) |
 | `dependencies.py` | 어떤 구현을 끼울지 정한다 (`Depends`) |
 | `service.py` | 업무 흐름 |
-| `domain.py` | 타입과 규칙. 표준 라이브러리만 쓴다 |
+| `domain.py` | 타입과 규칙. 표준 라이브러리와 pydantic의 타입 표시만 쓴다 |
 | `artist.py`, `quota.py` | 바꿔 끼울 바깥 서비스와 저장소 |
+| `gemini.py`, `prompts.py` | Gemini로 그리는 구현과 보낼 글 |
 | `tests/<기능>/test_*.py` | 테스트. `app/`과 같은 폴더 모양 |
 
 ## 2. 역할
 
-- 부르는 방향은 `router → dependencies → service → artist, photo, quota → domain` 한쪽이다.
+- 부르는 방향은 `router → dependencies → service, gemini → artist, photo, quota, prompts → domain` 한쪽이다.
 - **라우터**는 HTTP만 안다. 업무 규칙을 넣지 않는다.
 - **서비스**는 HTTP를 모른다. FastAPI를 import하지 않는다.
-- `Protocol`은 **구현이 둘 이상이 될 것에만** 만든다. 지금은 그림(가짜 → Gemini), 횟수(메모리 → DB), 시계(테스트)뿐이다.
+- `Protocol`은 **구현이 둘 이상이 될 것에만** 만든다. 지금은 그림(가짜, Gemini), 횟수(SQLite, 나중에 PostgreSQL), 시계(테스트)뿐이다.
 
 ## 3. 코드
 
@@ -72,7 +73,7 @@ fix(adoptions): 자정에 횟수가 초기화되지 않던 문제를 고친다
 ## 8. 기본값과 다르게 정한 것
 
 - **`src/` 대신 `app/`.** 아래 가이드는 `src/`를 쓴다. FastAPI 공식 문서가 `app/`을 쓰고 `from app...`이 읽기 쉬워서 골랐다.
-- **설정 클래스는 하나.** 가이드는 기능마다 나누기를 권한다. 값이 2개뿐이라 합쳐 두었고, 기능별 설정이 많아지면 나눈다.
+- **설정 클래스는 하나.** 가이드는 기능마다 나누기를 권한다. 값이 적어 합쳐 두었고, 기능별 설정이 많아지면 나눈다.
 - **동기 `TestClient`.** 가이드는 비동기 클라이언트를 권한다. 테스트에서 직접 `await`할 것이 아직 없다. DB를 붙일 때 바꾼다.
 - **잘못된 요청은 422 대신 400.** 앱이 오류를 `code` 하나로만 구분하게 하려고 모양을 통일했다.
 
