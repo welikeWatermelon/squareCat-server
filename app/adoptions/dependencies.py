@@ -14,8 +14,6 @@ from app.clock import Clock, SystemClock
 from app.config import Environment, get_settings
 from app.errors import ApiError, ErrorCode
 
-GEMINI_TIMEOUT_MS = 90_000
-
 
 @lru_cache
 def get_quota() -> AdoptionQuota:
@@ -33,7 +31,9 @@ def get_artist() -> CatArtist:
     if settings.gemini_api_key:
         client = genai.Client(
             api_key=settings.gemini_api_key.get_secret_value(),
-            http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+            http_options=types.HttpOptions(
+                timeout=int(settings.adoption_timeout_seconds * 1000)
+            ),
         )
         models = GeminiModels(
             vision=settings.gemini_vision_model, image=settings.gemini_image_model
@@ -54,7 +54,8 @@ def get_adoption_service(
     quota: Annotated[AdoptionQuota, Depends(get_quota)],
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> AdoptionService:
-    return AdoptionService(artist, quota, clock)
+    timeout_seconds = get_settings().adoption_timeout_seconds
+    return AdoptionService(artist, quota, clock, timeout_seconds)
 
 
 AdoptionServiceDep = Annotated[AdoptionService, Depends(get_adoption_service)]

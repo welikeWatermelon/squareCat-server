@@ -1,3 +1,4 @@
+import asyncio
 from base64 import b64decode
 from datetime import UTC, datetime
 from io import BytesIO
@@ -17,6 +18,7 @@ from app.adoptions.artist import (
 from app.adoptions.dependencies import get_artist, get_clock
 from app.adoptions.domain import CatPortrait
 from app.adoptions.photo import MAX_PHOTO_BYTES
+from app.config import get_settings
 
 
 class BrokenArtist:
@@ -25,6 +27,12 @@ class BrokenArtist:
 
     async def draw(self, photo_jpeg: bytes) -> CatPortrait:
         raise self._error
+
+
+class SlowArtist:
+    async def draw(self, photo_jpeg: bytes) -> CatPortrait:
+        await asyncio.sleep(10)
+        raise AssertionError
 
 
 class FixedClock:
@@ -122,6 +130,23 @@ def test_그리기에_실패하면_횟수를_돌려준다(
 
     app.dependency_overrides[get_artist] = FakeCatArtist
     assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 2
+
+
+def test_너무_오래_걸리면_멈추고_횟수를_돌려준다(
+    app: FastAPI, cat_photo: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ADOPTION_TIMEOUT_SECONDS", "0.05")
+    get_settings.cache_clear()
+    app.dependency_overrides[get_artist] = SlowArtist
+    headers = {"X-Device-Id": str(uuid4())}
+    with TestClient(app) as client:
+        response = adopt(client, cat_photo, headers["X-Device-Id"])
+        quota = client.get("/v1/adoptions/quota", headers=headers)
+    get_settings.cache_clear()
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "ARTIST_UNAVAILABLE"
+    assert quota.json()["remainingToday"] == 3
 
 
 def test_사진이_아닌_파일은_거절한다(client: TestClient) -> None:

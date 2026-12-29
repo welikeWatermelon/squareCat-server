@@ -13,10 +13,17 @@ logger = logging.getLogger(__name__)
 
 
 class AdoptionService:
-    def __init__(self, artist: CatArtist, quota: AdoptionQuota, clock: Clock) -> None:
+    def __init__(
+        self,
+        artist: CatArtist,
+        quota: AdoptionQuota,
+        clock: Clock,
+        timeout_seconds: float,
+    ) -> None:
         self._artist = artist
         self._quota = quota
         self._clock = clock
+        self._timeout_seconds = timeout_seconds
 
     async def adopt(self, device_id: UUID, photo: bytes) -> Adoption:
         # 이미지 처리는 CPU를 쓰므로 다른 요청이 멈추지 않게 스레드에서 돌린다.
@@ -39,9 +46,10 @@ class AdoptionService:
 
     async def _draw(self, photo: bytes) -> CatPortrait:
         try:
-            return await self._artist.draw(photo)
+            async with asyncio.timeout(self._timeout_seconds):
+                return await self._artist.draw(photo)
         except NotACatError as error:
             raise ApiError(ErrorCode.NOT_A_CAT) from error
-        except ArtistUnavailableError as error:
+        except (ArtistUnavailableError, TimeoutError) as error:
             logger.warning("그리기 실패", exc_info=error)
             raise ApiError(ErrorCode.ARTIST_UNAVAILABLE) from error
