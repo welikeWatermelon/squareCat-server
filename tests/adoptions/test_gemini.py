@@ -16,6 +16,7 @@ from app.adoptions.artist import (
     ArtistUnavailableError,
     FakeCatArtist,
     NotACatError,
+    UnsafePhotoError,
 )
 from app.adoptions.dependencies import get_artist
 from app.adoptions.domain import Accessory, CatPortrait, Ears
@@ -24,7 +25,6 @@ from app.config import get_settings
 from app.errors import ApiError
 
 FEATURES = {
-    "has_cat": True,
     "pattern": "tabby",
     "base_color": "#E39A4A",
     "mark_color": "#B9682A",
@@ -36,13 +36,21 @@ FEATURES = {
     "accessory_color": "#C9833B",
     "charm_color": None,
 }
+CAT = {"subject": "realCat", "is_safe": True, "features": FEATURES}
 
 
 class FakeGemini:
     """진짜 SDK가 보내는 HTTP 요청을 받아 정해 둔 답을 돌려준다."""
 
-    def __init__(self, features: dict[str, Any], *, image_status: int = 200) -> None:
-        self.features = features
+    def __init__(
+        self,
+        reading: dict[str, Any],
+        *,
+        image_status: int = 200,
+        blocked: dict[str, Any] | None = None,
+    ) -> None:
+        self.reading = reading
+        self.blocked = blocked
         self.image_status = image_status
         self.requests: list[tuple[str, dict[str, Any]]] = []
 
@@ -50,7 +58,9 @@ class FakeGemini:
         body = json.loads(request.content)
         self.requests.append((request.url.path, body))
         if "vision-model" in request.url.path:
-            return self._answer({"text": json.dumps(self.features)})
+            if self.blocked:
+                return httpx.Response(200, json=self.blocked)
+            return self._answer({"text": json.dumps(self.reading)})
         if self.image_status != 200:
             error = {"code": self.image_status, "message": "busy", "status": "X"}
             return httpx.Response(self.image_status, json={"error": error})
@@ -74,7 +84,7 @@ class FakeGemini:
 
 
 def test_특징과_얼굴_그림을_함께_돌려준다() -> None:
-    gemini = FakeGemini(FEATURES)
+    gemini = FakeGemini(CAT)
     portrait = gemini.draw()
 
     assert portrait.look.ears is Ears.TIPPED_LEFT
@@ -84,7 +94,7 @@ def test_특징과_얼굴_그림을_함께_돌려준다() -> None:
 
 
 def test_그림_모델에_정사각형_이미지를_달라고_한다() -> None:
-    gemini = FakeGemini(FEATURES)
+    gemini = FakeGemini(CAT)
     gemini.draw()
 
     path, body = gemini.requests[1]
@@ -95,8 +105,14 @@ def test_그림_모델에_정사각형_이미지를_달라고_한다() -> None:
     assert b64decode(sent["data"]) == b"jpeg bytes"
 
 
-def test_고양이가_없으면_비싼_그리기를_부르지_않는다() -> None:
-    gemini = FakeGemini(FEATURES | {"has_cat": False})
+@pytest.mark.parametrize(
+    "subject", ["person", "otherAnimal", "drawingOrToy", "nothing"]
+)
+@pytest.mark.parametrize("features", [None, {"base_color": "엉터리"}])
+def test_진짜_고양이가_아니면_그리지_않는다(
+    subject: str, features: dict[str, Any] | None
+) -> None:
+    gemini = FakeGemini({"subject": subject, "is_safe": True, "features": features})
 
     with pytest.raises(NotACatError):
         gemini.draw()
@@ -107,8 +123,41 @@ def test_고양이가_없으면_비싼_그리기를_부르지_않는다() -> Non
 @pytest.mark.parametrize(
     "gemini",
     [
-        FakeGemini(FEATURES, image_status=400),
-        FakeGemini(FEATURES | {"base_color": "orange"}),
+        FakeGemini({"subject": "person", "is_safe": False, "features": None}),
+        FakeGemini(CAT | {"is_safe": False}),
+        FakeGemini(CAT, blocked={"promptFeedback": {"blockReason": "SAFETY"}}),
+        FakeGemini(CAT, blocked={"candidates": [{"finishReason": "SAFETY"}]}),
+    ],
+    ids=["코스프레 음란물", "고양이와 함께 찍힌 것", "사진이 막힘", "답이 막힘"],
+)
+def test_받으면_안_되는_사진은_고양이가_있어도_그리지_않는다(
+    gemini: FakeGemini,
+) -> None:
+    with pytest.raises(UnsafePhotoError):
+        gemini.draw()
+
+    assert len(gemini.requests) == 1
+
+
+def test_음란물_필터를_켜고_부른다() -> None:
+    gemini = FakeGemini(CAT)
+    gemini.draw()
+
+    for _, body in gemini.requests:
+        assert body["safetySettings"] == [
+            {
+                "category": "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                "threshold": "BLOCK_LOW_AND_ABOVE",
+            }
+        ]
+
+
+@pytest.mark.parametrize(
+    "gemini",
+    [
+        FakeGemini(CAT, image_status=400),
+        FakeGemini(CAT | {"features": FEATURES | {"base_color": "orange"}}),
+        FakeGemini(CAT | {"features": None}),
     ],
 )
 def test_Gemini가_실패하거나_이상한_답을_주면_그릴_수_없다고_한다(
