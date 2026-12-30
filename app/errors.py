@@ -17,6 +17,10 @@ class ErrorCode(Enum):
         HTTPStatus.UNPROCESSABLE_CONTENT,
         "사진에서 고양이를 찾지 못했습니다.",
     )
+    PHOTO_NOT_ALLOWED = (
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        "쓸 수 없는 사진입니다.",
+    )
     DAILY_LIMIT_REACHED = (
         HTTPStatus.TOO_MANY_REQUESTS,
         "오늘 입양할 수 있는 수를 모두 썼습니다.",

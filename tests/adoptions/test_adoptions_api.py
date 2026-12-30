@@ -14,6 +14,7 @@ from app.adoptions.artist import (
     ArtistUnavailableError,
     FakeCatArtist,
     NotACatError,
+    UnsafePhotoError,
 )
 from app.adoptions.dependencies import get_artist, get_clock
 from app.adoptions.domain import CatPortrait
@@ -130,6 +131,18 @@ def test_그리기에_실패하면_횟수를_돌려준다(
 
     app.dependency_overrides[get_artist] = FakeCatArtist
     assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 2
+
+
+def test_받으면_안_되는_사진은_횟수를_돌려주지_않는다(
+    app: FastAPI, client: TestClient, cat_photo: bytes
+) -> None:
+    device_id = str(uuid4())
+    app.dependency_overrides[get_artist] = lambda: BrokenArtist(UnsafePhotoError())
+    blocked = adopt(client, cat_photo, device_id)
+
+    assert (blocked.status_code, blocked.json()["code"]) == (422, "PHOTO_NOT_ALLOWED")
+    app.dependency_overrides[get_artist] = FakeCatArtist
+    assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 1
 
 
 def test_너무_오래_걸리면_멈추고_횟수를_돌려준다(

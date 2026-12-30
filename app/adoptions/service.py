@@ -2,7 +2,12 @@ import asyncio
 import logging
 from uuid import UUID
 
-from app.adoptions.artist import ArtistUnavailableError, CatArtist, NotACatError
+from app.adoptions.artist import (
+    ArtistUnavailableError,
+    CatArtist,
+    NotACatError,
+    UnsafePhotoError,
+)
 from app.adoptions.domain import Adoption, CatPortrait, QuotaStatus, adoption_day
 from app.adoptions.photo import prepare_photo
 from app.adoptions.quota import AdoptionQuota
@@ -35,6 +40,10 @@ class AdoptionService:
 
         try:
             portrait = await self._draw(clean_photo)
+        except UnsafePhotoError as error:
+            # 횟수를 돌려주면 받으면 안 되는 사진을 하루에 몇 번이고 보낼 수 있다.
+            logger.warning("받으면 안 되는 사진을 막았다")
+            raise ApiError(ErrorCode.PHOTO_NOT_ALLOWED) from error
         except BaseException:
             # 예상 못 한 오류나 연결 끊김으로 취소돼도 횟수를 잃지 않게 한다.
             await self._quota.give_back(device_id, day)
