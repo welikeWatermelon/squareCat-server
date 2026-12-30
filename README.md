@@ -40,7 +40,7 @@ uv run fastapi dev app/main.py
 
 1. https://aistudio.google.com/apikey 에서 키를 만든다. 그림 모델은 유료 요금제에서만 되므로 결제 설정이 필요하다.
 2. `.env`의 `GEMINI_API_KEY=` 뒤에 키를 적고 서버를 다시 켠다. `.env`는 git에 올라가지 않는다.
-3. 돈이 드는 호출은 고양이 1마리마다 2번이다. 생김새 뽑기(`GEMINI_VISION_MODEL`)와 얼굴 그리기(`GEMINI_IMAGE_MODEL`). 고양이가 없으면 첫 번째에서 멈춘다.
+3. 돈이 드는 호출은 고양이 1마리마다 2번이다. 사진 확인과 생김새 뽑기(`GEMINI_VISION_MODEL`), 얼굴 그리기(`GEMINI_IMAGE_MODEL`). 진짜 고양이가 아니면 첫 번째에서 멈춘다.
 
 그림의 느낌은 `app/adoptions/prompts.py`의 글만 고치면 바뀐다.
 
@@ -78,6 +78,7 @@ uv run fastapi dev app/main.py
 오류는 항상 `{"code": "DAILY_LIMIT_REACHED", "detail": "..."}` 모양이다. 전체 코드는 [`app/errors.py`](app/errors.py)에 있다.
 
 - 기기마다 하루 3마리까지, 서버 전체로는 하루 300마리까지(`.env`에서 바꾼다). 한국 시간 자정에 초기화하고, 그리기에 실패하거나 고양이가 없으면 횟수를 돌려준다.
+- 얼굴을 그리기 전에 진짜 고양이인지 먼저 확인한다. 고양이로 분장한 사람, 다른 동물, 그림, 인형은 `NOT_A_CAT`이다. 음란하거나 잔인한 사진은 고양이가 함께 있어도 `PHOTO_NOT_ALLOWED`로 막고, 이때는 횟수를 돌려주지 않는다. 기준은 `adoptions/prompts.py`의 `READING_PROMPT`에 있다.
 - 얼굴을 그리는 데 28초가 넘으면 `ARTIST_UNAVAILABLE`로 끝내고 횟수를 돌려준다. 앱은 30초를 기다리므로, 서버가 먼저 끝나야 횟수만 줄어드는 일이 없다.
 - 사진은 저장하지 않는다. 촬영 위치(EXIF)를 지우고 줄인 뒤에만 그림 서비스로 넘긴다.
 
