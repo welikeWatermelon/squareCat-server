@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi[standard]",
+    "google-genai>=3.12.0",
     "pillow",
     "pydantic-settings",
 ]
@@ -64,7 +65,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "adoptions는 라우터에서 도메인 쪽으로만 부른다"
 type = "layers"
-layers = ["router", "dependencies", "service", "artist | photo | quota", "domain"]
+layers = ["router", "dependencies", "service | gemini", "artist | photo | quota | prompts", "domain"]
 containers = ["app.adoptions"]
 
 [[tool.importlinter.contracts]]
@@ -73,6 +74,7 @@ type = "forbidden"
 source_modules = [
     "app.adoptions.service",
     "app.adoptions.artist",
+    "app.adoptions.gemini",
     "app.adoptions.photo",
     "app.adoptions.quota",
     "app.adoptions.domain",

@@ -13,9 +13,21 @@ class ErrorCode(Enum):
         HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
         "JPEG 또는 PNG 사진만 쓸 수 있습니다.",
     )
+    NOT_A_CAT = (
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        "사진에서 고양이를 찾지 못했습니다.",
+    )
+    PHOTO_NOT_ALLOWED = (
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        "쓸 수 없는 사진입니다.",
+    )
     DAILY_LIMIT_REACHED = (
         HTTPStatus.TOO_MANY_REQUESTS,
         "오늘 입양할 수 있는 수를 모두 썼습니다.",
+    )
+    SERVICE_LIMIT_REACHED = (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "오늘은 모두가 입양할 수 있는 수를 다 썼습니다. 내일 다시 만나요.",
     )
     INTERNAL_ERROR = (HTTPStatus.INTERNAL_SERVER_ERROR, "서버에 문제가 생겼습니다.")
     ARTIST_UNAVAILABLE = (

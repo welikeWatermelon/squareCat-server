@@ -1,3 +1,4 @@
+import asyncio
 from base64 import b64decode
 from datetime import UTC, datetime
 from io import BytesIO
@@ -9,10 +10,16 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
 
-from app.adoptions.artist import ArtistUnavailableError
+from app.adoptions.artist import (
+    ArtistUnavailableError,
+    FakeCatArtist,
+    NotACatError,
+    UnsafePhotoError,
+)
 from app.adoptions.dependencies import get_artist, get_clock
 from app.adoptions.domain import CatPortrait
 from app.adoptions.photo import MAX_PHOTO_BYTES
+from app.config import get_settings
 
 
 class BrokenArtist:
@@ -21,6 +28,12 @@ class BrokenArtist:
 
     async def draw(self, photo_jpeg: bytes) -> CatPortrait:
         raise self._error
+
+
+class SlowArtist:
+    async def draw(self, photo_jpeg: bytes) -> CatPortrait:
+        await asyncio.sleep(10)
+        raise AssertionError
 
 
 class FixedClock:
@@ -67,6 +80,18 @@ def test_기기마다_하루_세_마리까지만_입양한다(
     assert adopt(client, cat_photo).status_code == 201, "다른 기기는 영향이 없다"
 
 
+def test_남은_횟수를_미리_볼_수_있다(client: TestClient, cat_photo: bytes) -> None:
+    headers = {"X-Device-Id": str(uuid4())}
+    before = client.get("/v1/adoptions/quota", headers=headers)
+    adopt(client, cat_photo, headers["X-Device-Id"])
+    after = client.get("/v1/adoptions/quota", headers=headers)
+
+    assert (before.json(), after.json()) == (
+        {"remainingToday": 3, "dailyLimit": 3},
+        {"remainingToday": 2, "dailyLimit": 3},
+    )
+
+
 def test_한국_시간_자정이_지나면_다시_입양할_수_있다(
     app: FastAPI, client: TestClient, cat_photo: bytes
 ) -> None:
@@ -84,6 +109,7 @@ def test_한국_시간_자정이_지나면_다시_입양할_수_있다(
 @pytest.mark.parametrize(
     ("error", "status", "code"),
     [
+        (NotACatError(), 422, "NOT_A_CAT"),
         (ArtistUnavailableError(), 503, "ARTIST_UNAVAILABLE"),
         (RuntimeError("secret detail"), 500, "INTERNAL_ERROR"),
     ],
@@ -103,8 +129,37 @@ def test_그리기에_실패하면_횟수를_돌려준다(
     assert failed.json()["code"] == code
     assert "secret" not in failed.text
 
-    del app.dependency_overrides[get_artist]
+    app.dependency_overrides[get_artist] = FakeCatArtist
     assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 2
+
+
+def test_받으면_안_되는_사진은_횟수를_돌려주지_않는다(
+    app: FastAPI, client: TestClient, cat_photo: bytes
+) -> None:
+    device_id = str(uuid4())
+    app.dependency_overrides[get_artist] = lambda: BrokenArtist(UnsafePhotoError())
+    blocked = adopt(client, cat_photo, device_id)
+
+    assert (blocked.status_code, blocked.json()["code"]) == (422, "PHOTO_NOT_ALLOWED")
+    app.dependency_overrides[get_artist] = FakeCatArtist
+    assert adopt(client, cat_photo, device_id).json()["remainingToday"] == 1
+
+
+def test_너무_오래_걸리면_멈추고_횟수를_돌려준다(
+    app: FastAPI, cat_photo: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ADOPTION_TIMEOUT_SECONDS", "0.05")
+    get_settings.cache_clear()
+    app.dependency_overrides[get_artist] = SlowArtist
+    headers = {"X-Device-Id": str(uuid4())}
+    with TestClient(app) as client:
+        response = adopt(client, cat_photo, headers["X-Device-Id"])
+        quota = client.get("/v1/adoptions/quota", headers=headers)
+    get_settings.cache_clear()
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "ARTIST_UNAVAILABLE"
+    assert quota.json()["remainingToday"] == 3
 
 
 def test_사진이_아닌_파일은_거절한다(client: TestClient) -> None:

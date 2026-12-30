@@ -1,12 +1,10 @@
 from base64 import b64encode
-from typing import Annotated, Self
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from app.adoptions.domain import Accessory, Adoption, Ears, HeadWidth, Pattern
-
-HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+from app.adoptions.domain import Accessory, Adoption, Ears, HeadWidth, HexColor, Pattern
 
 
 class _CamelModel(BaseModel):
@@ -28,6 +26,12 @@ class CatLookResponse(_CamelModel):
     accessory: Accessory
     accessory_color: HexColor | None
     charm_color: HexColor | None
+
+
+class QuotaResponse(_CamelModel):
+    remaining_today: int
+    daily_limit: int
+    """기기마다 하루에 입양할 수 있는 수. 앱은 이 값으로 안내 문구를 만든다."""
 
 
 class AdoptionResponse(_CamelModel):

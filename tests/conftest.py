@@ -1,25 +1,25 @@
 from collections.abc import Iterator
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.adoptions.dependencies import get_quota
-from app.adoptions.quota import InMemoryAdoptionQuota
-from app.config import Environment, Settings, get_settings
+from app.adoptions.artist import FakeCatArtist
+from app.adoptions.dependencies import get_artist, get_quota
+from app.adoptions.domain import QuotaLimits
+from app.adoptions.quota import SqliteAdoptionQuota
 from app.main import create_app
 
 
 @pytest.fixture
-def app() -> FastAPI:
+def app(tmp_path: Path) -> FastAPI:
     app = create_app()
-    quota = InMemoryAdoptionQuota()
+    quota = SqliteAdoptionQuota(tmp_path / "test.db", QuotaLimits(3, 100))
     app.dependency_overrides[get_quota] = lambda: quota
-    app.dependency_overrides[get_settings] = lambda: Settings(
-        _env_file=None, environment=Environment.PRODUCTION, daily_adoption_limit=3
-    )
+    app.dependency_overrides[get_artist] = FakeCatArtist
     return app
 
 
